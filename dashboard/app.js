@@ -30,9 +30,11 @@ const face = (c, s = 32) => `<span class="face" style="--s:${s}px;--c:var(--c${c
 const dot = c => `<i class="dot" style="--c:var(--c${c.colour % 8})"></i>`, seg = (k, list) => `<span class="seg" role="group">${list.map(([v, t]) => `<button data-set="${k}:${v}" aria-pressed="${S[k] === v}">${t}</button>`).join('')}</span>`;
 const rowOf = (v, right, sub) => `<li><button data-video="${v.id}">${pic(v)}<span class="t"><b>${esc(v.title)}</b><small>${dot(chan(v.ch))}${sub}</small></span><b>${right}</b></button></li>`;
 
+// The owner's own page to watch and judge videos. Only the owner can open it. The private copy has its own entry, so this one is for the public page only.
+const REVIEW = location.hostname.endsWith('github.io') ? `<a href="https://claude.ai/artifact/Rs9HR5jm1k2Vf3Nzcm1sLK#view=review" target="_blank" rel="noopener" title="Private: opens only for the owner">${icon('play')}Review</a>` : '';
 function side() {
   const nav = $('#side'), one = (href, on, body, cls = '') => `<a href="${href}" class="${cls}"${on ? ' aria-current="page"' : ''}>${body}</a>`;
-  nav.innerHTML = one(link({ view: 'overview' }), S.view === 'overview', icon('overview') + 'Dashboard') + one(link({ view: 'analytics' }), S.view === 'analytics', icon('analytics') + 'Analytics') + one(link({ view: 'content', state: 'all', type: 'all' }), S.view === 'content', icon('content') + 'Content') + '<hr><h2>Channels</h2>'
+  nav.innerHTML = one(link({ view: 'overview' }), S.view === 'overview', icon('overview') + 'Dashboard') + one(link({ view: 'analytics' }), S.view === 'analytics', icon('analytics') + 'Analytics') + one(link({ view: 'content', state: 'all', type: 'all' }), S.view === 'content', icon('content') + 'Content') + REVIEW + '<hr><h2>Channels</h2>'
     + one(link({ ch: 'all' }), S.ch === 'all', `<span class="face all">${icon('all')}</span><span>All channels<small>${many(D.channels.reduce((s, c) => s + tally(c).videos, 0), WORD[S.len][0])} live</small></span><b>${num(D.channels.reduce((s, c) => s + tally(c).views, 0))}</b>`, 'ch')
     + D.channels.map(c => one(link({ ch: c.key }), S.ch === c.key, `${face(c)}<span title="${esc(c.name)}">${esc(c.name)}<small>${esc(c.platform)}</small></span><b>${num(tally(c).views)}</b>`, 'ch')).join('');
 }
