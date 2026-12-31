@@ -8,7 +8,7 @@ try { L_.drafts = JSON.parse(localStorage.getItem('drafts') || '{}'); } catch {}
 const SHOW = [['todo', 'To review'], ['next', 'Going out'], ['out', 'Posted'], ['wait', 'Not dated yet'], ['yes', 'Needs your yes'], ['said', 'With your notes'], ['all', 'All']];
 const VERDICT = [['post', 'Yes, post it'], ['more', 'More like this'], ['fine', 'Fine'], ['less', 'Less like this'], ['stop', "Don't post"]];
 const WHY = { line: 'Ready. It goes up in the coming nights.', hold: 'On hold.', fixing: 'Being corrected.', yes: 'Waits for your yes.', uploaded: 'Uploaded. It gets its time tonight.', finished: 'Finished, not uploaded yet.' };
-const ytId = u => /(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/.exec(u || '')?.[1], mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const plain = k => k.replace(/[^A-Za-z0-9-]/g, ''), ytId = u => /(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/.exec(u || '')?.[1], mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 // Every video once: d is the dashboard's record (numbers, time), r the small copy. Either can be missing.
 const items = () => {
   const used = new Set(), out = [];
@@ -38,7 +38,7 @@ function noteList(ul, list) {
 // One feedback block. ctx: { key, about: [[value, label]], facts() -> what goes with the note, list: note -> true if it belongs here }
 function block(ctx) {
   const el = document.createElement('section'); el.className = 'say';
-  if (PUBLIC) { el.innerHTML = `<h3>${ctx.title}</h3><a class="save open" target="_blank" rel="noopener">${ctx.verdict ? 'Give feedback' : 'Comment on these numbers'}</a><p class="said">Opens your private Studio${ctx.verdict ? ' at this video' : ''}, where notes are saved.</p>`; const a = $('a', el); a.onpointerdown = a.onfocus = a.onclick = () => { a.href = PRIVATE + link({}) + (ctx.verdict ? '&open=' + encodeURIComponent(ctx.key) + '&t=' + Math.floor($('#box video.player')?.currentTime || 0) : ''); $('#box video.player')?.pause(); }; a.onfocus(); el.paint = () => {}; return el; }
+  if (PUBLIC) { el.innerHTML = `<h3>${ctx.title}</h3><a class="save open" target="_blank" rel="noopener">${ctx.verdict ? 'Give feedback' : 'Comment on these numbers'}</a><p class="said">Opens your private Studio${ctx.verdict ? ' at this video' : ''}, where notes are saved.</p>`; const a = $('a', el); a.onpointerdown = a.onfocus = a.onclick = () => { a.href = PRIVATE + '#' + (ctx.verdict ? `t${Math.floor($('#box video.player')?.currentTime || 0)}-${plain(ctx.key)}` : 'c-' + S.ch); $('#box video.player')?.pause(); }; a.onfocus(); el.paint = () => {}; return el; }
   el.innerHTML = `<h3>${ctx.title}</h3>${ctx.verdict ? '<div class="verdict" role="group" aria-label="Your verdict"></div>' : ''}<form><textarea aria-label="${esc(ctx.title)}" placeholder="${esc(ctx.hint)}"></textarea><fieldset class="about" aria-label="What is it about?">${ctx.about.map(([v, t], i) => `<label><input type="radio" name="about" value="${v}"${i ? '' : ' checked'}><span>${t}</span></label>`).join('')}<button class="save">Save</button></fieldset></form><p class="said" role="status"></p><ul class="mynotes"></ul>`;
   const ta = $('textarea', el), out = $('.said', el); ta.value = L_.drafts[ctx.key] || '';
   ta.oninput = () => { ctx.typing?.(ta.value); keepDraft(ctx.key, ta.value); };
@@ -74,7 +74,8 @@ draw = (first => () => {
   const el = block({ key: 'ch:' + (name || 'all'), title: `Your comments on ${name ? esc(name) + "'s" : 'these'} numbers`, hint: 'What do you see here? What should change?', about: [], list: n => !n.video && (n.channel || null) === name, facts: () => ({ video: null, title: null, channel: name, about: 'numbers', t: null, looking_at: { page: S.view, period: S.range, length: S.len, metric: S.metric }, numbers: chosen().reduce((s, c) => ({ views: s.views + c.views, likes: s.likes + c.likes, followers: s.followers + c.followers }), { views: 0, likes: 0, followers: 0 }) }) });
   card.append(el); L_.card = el; const first_ = $('#view > .cols') || $('#view > .card'); first_ ? first_.after(card) : $('#view').append(card);
 })(draw);
-const arrive = () => { const p = new URLSearchParams(location.hash.slice(1)), k = p.get('open'); if (!D || !L_.ready || !k) return; const i = items().find(i => i.key === k), t = +p.get('t') || 0; history.replaceState(null, '', link({})); if (!i) return; video(i.id); const v = $('video.player', box_); if (v && t) { v.currentTime = t; v.pause(); } };
+// Links into the private page: claude.ai passes on only a plain name. #review, #c-<channel>, #t<second>-<video>
+const arrive = () => { const h = location.hash.slice(1), m = /^t(\d+)-(.+)$/.exec(h), c = /^c-(.+)$/.exec(h)?.[1]; if (!D || !L_.ready || !(m || c || h === 'review')) return; history.replaceState(null, '', link(c ? { view: 'overview', ch: c === 'all' || chan(c) ? c : 'all' } : { view: 'review' })); readAddress(); draw(); if (!m) return; const i = items().find(i => plain(i.key) === m[2]); if (!i) return; video(i.id); const v = $('video.player', box_), to = () => { v.currentTime = +m[1]; v.pause(); }; if (v && +m[1]) v.readyState ? to() : v.addEventListener('loadedmetadata', to, { once: true }); };
 addEventListener('hashchange', () => { if (!D) return; if (!box_.open) { readAddress(); draw(); } arrive(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-show]'); if (b) { L_.show = b.dataset.show; review(); } });
 
