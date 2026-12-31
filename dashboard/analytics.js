@@ -1,7 +1,7 @@
 // The Analytics page: retention, growth, what works, and where viewers come from. app.js draws the rest and calls analytics().
 // X is data/deep.json: X.v = how each video was watched, X.c = where its viewers left, X.ch = how each channel is found. YouTube is 2 to 3 days late with all of it.
 let X = null, picked = [], allKinds = false;
-const inside = v => X?.v?.[v.id], leave = v => X?.c?.[v.id], per = (n, of) => of ? n / of * 1000 : null, median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
+const inside = v => X?.v?.[v.id], leave = v => X?.c?.[v.id], seen = v => X?.s?.[v.id], per = (n, of) => of ? n / of * 1000 : null, median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
 const mean = (L, f, w) => { let a = 0, b = 0; for (const v of L) { const x = f(v), k = w(v); if (x == null || !k) continue; a += x * k; b += k; } return b ? a / b : null; }, clock = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : s < 10 ? `0:0${Math.floor(s)}` : `0:${Math.floor(s)}`, pct = n => n == null ? '–' : Math.round(n) + '%', few = n => n == null ? '–' : n >= 100 ? num(n) : n.toFixed(1).replace(/\.0$/, '');
 // A frozen channel is one we can't read any more: its old numbers would make every comparison wrong, so it stays out of this page.
 const frozen = v => !!chan(v.ch)?.frozen, cohort = () => live().filter(v => +new Date(v.at) >= since() && !frozen(v)), ageOf = v => now() - new Date(v.at), after = (v, h) => at(clip(v).T, clip(v).V, +new Date(v.at) + h * HOUR);
@@ -27,7 +27,9 @@ function analytics() {
   if (c?.frozen) { $('#view').innerHTML = `<section class="card"><p class="none">We can't read ${esc(c.name)}'s numbers at the moment, so there is nothing reliable to show here.</p></section>`; return; }
   if (!L.length) { $('#view').innerHTML = `<section class="card"><p class="none">No ${kind} went live ${c ? `on ${esc(c.name)} ` : ''}in this period yet.</p></section>`; return; }
   picked = picked.filter(id => L.some(v => v.id === id && leave(v))); const youtube = L.filter(v => chan(v.ch).platform === 'YouTube'), due = first + 3 * DAY, soon = due > Date.now() ? `Expect the first around ${low(day(due))}.` : 'It should arrive with one of the next updates.';
-  const views = L.reduce((s, v) => s + v.views, 0), wait = W.length ? '' : 'Waiting for YouTube', T = [
+  const views = L.reduce((s, v) => s + v.views, 0), wait = W.length ? '' : 'Waiting for YouTube', E = L.filter(seen), T = [
+    ['Shown', E.length ? few(E.reduce((s, v) => s + seen(v)[0], 0)) : '–', E.length ? 'times on somebody\'s screen' : 'Not available yet', 'How often YouTube showed the thumbnail. Plays in the Shorts feed are not in here'],
+    ['Clicked', E.length ? pct(mean(E, v => seen(v)[1], v => seen(v)[0])) : '–', E.length ? 'of the times it was shown' : 'Not available yet', 'YouTube says half of all channels are between 2% and 10%'],
     ['Average watched', pct(mean(W, v => inside(v).pct, n)), wait || 'of a video. Over 100% means replays', 'How much of a video the average viewer sees'],
     ['Average time', W.length ? clock(mean(W, v => inside(v).sec, n)) : '–', wait || 'watched per view', 'Minutes and seconds'],
     ['Stayed to watch', pct(mean(W, v => inside(v).stay, n)), wait || 'did not swipe away at the start', 'Engaged views as a share of all views'],
@@ -84,7 +86,8 @@ function from(c, soon) {
   return `<section class="card"><header><div><h2>Where viewers come from</h2><p class="soft">Last 28 days</p></div></header>${any ? `<div class="tools">${seg('from', Object.entries(TABS))}</div><div class="pad">${rows.length ? `<ul class="bars">${show.map(([k, n]) => `<li><span>${k == null ? 'Everything else' : esc(name(k))}</span><b class="num">${n / all < .01 ? '<1' : Math.round(100 * n / all)}%</b><i><u style="width:${100 * n / hi}%"></u></i></li>`).join('')}</ul>` : `<p class="soft">${tab === 'age' ? 'YouTube only shows ages once enough signed-in people have watched.' : 'Nothing to show for this choice yet.'}</p>`}</div>` : `<div class="wait small">${icon('search')}<b>Not from YouTube yet</b><p>${soon} Then: how people find the videos, their countries, devices and ages.</p></div>`}</section>`;
 }
 // For the window of one video.
-function insideOne(v) {
+function insideOne(v) { const e = seen(v); return (e ? `<h3>Shown and clicked</h3><p class="soft">Shown ${many(e[0], 'time')} · ${pct(e[1])} clicked</p>` : '') + heldOne(v); }
+function heldOne(v) {
   const w = inside(v), l = leave(v), bad = worst(v), s = stay3(v); if (!w && !l) return chan(v.ch).platform === 'YouTube' ? `<p class="soft gapup">Retention arrives 2 to 3 days after posting.</p>` : '';
   return `<h3>Retention</h3><p class="soft">${[w?.pct != null ? `${pct(w.pct)} watched on average (${clock(w.sec)})` : '', s != null ? `${s}% still there after ${v.film ? 30 : 3} seconds` : '', bad ? `loses most people at ${bad.at}` : '', l?.r != null ? `holds ${l.r >= 55 ? 'better than' : l.r <= 45 ? 'worse than' : 'about as well as'} other YouTube videos this long` : ''].filter(Boolean).map((x, i) => i ? x : x[0].toUpperCase() + x.slice(1)).join(' · ')}</p>${l ? '<div class="plot" id="oneret"></div>' : ''}`;
 }
