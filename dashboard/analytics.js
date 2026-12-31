@@ -3,7 +3,8 @@
 let X = null, picked = [], allKinds = false;
 const inside = v => X?.v?.[v.id], leave = v => X?.c?.[v.id], per = (n, of) => of ? n / of * 1000 : null, median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
 const mean = (L, f, w) => { let a = 0, b = 0; for (const v of L) { const x = f(v), k = w(v); if (x == null || !k) continue; a += x * k; b += k; } return b ? a / b : null; }, clock = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : s < 10 ? `0:0${Math.floor(s)}` : `0:${Math.floor(s)}`, pct = n => n == null ? '–' : Math.round(n) + '%', few = n => n == null ? '–' : n >= 100 ? num(n) : n.toFixed(1).replace(/\.0$/, '');
-const cohort = () => live().filter(v => +new Date(v.at) >= since()), ageOf = v => now() - new Date(v.at), after = (v, h) => at(clip(v).T, clip(v).V, +new Date(v.at) + h * HOUR);
+// A frozen channel is one we can't read any more: its old numbers would make every comparison wrong, so it stays out of this page.
+const frozen = v => !!chan(v.ch)?.frozen, cohort = () => live().filter(v => +new Date(v.at) >= since() && !frozen(v)), ageOf = v => now() - new Date(v.at), after = (v, h) => at(clip(v).T, clip(v).V, +new Date(v.at) + h * HOUR);
 const WINDOWS = [[6, '6 hours'], [24, '24 hours'], [168, '7 days']], win = L => +S.win || [168, 24, 6].find(h => L.filter(v => ageOf(v) >= h * HOUR).length >= Math.max(5, L.length / 2)) || 6;
 const SOURCES = { SHORTS: 'Shorts feed', YT_SEARCH: 'YouTube search', SUBSCRIBER: 'Home page and subscriptions', RELATED_VIDEO: 'Suggested videos', YT_CHANNEL: 'Channel pages', EXT_URL: 'Other websites and apps', NO_LINK_OTHER: 'Direct or unknown', YT_OTHER_PAGE: 'Other YouTube pages', PLAYLIST: 'Playlists', YT_PLAYLIST_PAGE: 'Playlist pages', NOTIFICATION: 'Notifications', END_SCREEN: 'End screens', HASHTAGS: 'Hashtags', SOUND_PAGE: 'Sound pages', VIDEO_REMIXES: 'Remixes' }, DEVICES = { MOBILE: 'Phone', DESKTOP: 'Computer', TV: 'TV', TABLET: 'Tablet', GAME_CONSOLE: 'Game console', UNKNOWN_PLATFORM: 'Unknown' };
 const plain = k => (k = k.toLowerCase().replace(/_/g, ' '), k[0].toUpperCase() + k.slice(1)), country = k => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(k); } catch { return k; } };
@@ -23,6 +24,7 @@ const GROUPS = { kind: ['Kind', v => v.kind], channel: ['Channel', v => chan(v.c
 
 function analytics() {
   const L = cohort(), W = L.filter(inside), h = win(L), n = v => inside(v).n, c = S.ch === 'all' ? null : chan(S.ch), first = Math.min(...live().map(v => +new Date(v.at))), kind = WORD[S.len][1];
+  if (c?.frozen) { $('#view').innerHTML = `<section class="card"><p class="none">We can't read ${esc(c.name)}'s numbers at the moment, so there is nothing reliable to show here.</p></section>`; return; }
   if (!L.length) { $('#view').innerHTML = `<section class="card"><p class="none">No ${kind} went live ${c ? `on ${esc(c.name)} ` : ''}in this period yet.</p></section>`; return; }
   picked = picked.filter(id => L.some(v => v.id === id && leave(v))); const youtube = L.filter(v => chan(v.ch).platform === 'YouTube'), due = first + 3 * DAY, soon = due > Date.now() ? `Expect the first around ${low(day(due))}.` : 'It should arrive with one of the next updates.';
   const views = L.reduce((s, v) => s + v.views, 0), wait = W.length ? '' : 'Waiting for YouTube', T = [
