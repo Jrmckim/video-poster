@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Channel Studio</title>
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="roboto.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+</head>
+<body>
+<header class="top">
+  <button class="round" id="menu" aria-label="Channels menu" aria-expanded="false" aria-controls="side" data-i="menu"></button>
+  <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28"><b>Channel Studio</b></a>
+  <label class="search"><span data-i="search"></span><input id="q" type="search" placeholder="Search your videos" autocomplete="off" aria-label="Search your videos"></label>
+  <span class="fresh" id="fresh" role="status"><i></i><span>Loading</span></span>
+  <button class="round" id="theme" aria-label="Switch between light and dark"></button>
+</header>
+<nav class="side" id="side" aria-label="Channels and pages"></nav>
+<div class="shade" id="shade" hidden></div>
+<main id="main"><div class="loading"><i></i><i></i><i></i></div></main>
+<dialog id="box" aria-label="Video details"></dialog>
+<div id="tip" class="tip" hidden></div>
+<noscript>This page needs JavaScript to draw the graphs.</noscript>
+<script src="icons.js"></script>
+<script src="echarts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
